@@ -2,7 +2,7 @@
 
 Self-hosted synthetic end-to-end browser monitoring powered by [`e2e`](https://e2e.com) and real headless Chromium. Write checks in plain English or TypeScript, run them on a cron schedule or after every deploy, inspect screenshots and traces, and get alerted when a critical flow breaks.
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/template/mzKY53)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/ai-e2e-monitor-e2ecom)
 
 ## What You Get
 
