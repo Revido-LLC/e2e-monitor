@@ -1,0 +1,13 @@
+node_modules
+dist
+data
+.git
+.github
+.superpowers
+.env
+.env.*
+tests
+scripts
+*.md
+*.log
+.DS_Store
