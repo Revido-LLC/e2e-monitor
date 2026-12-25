@@ -1,10 +1,13 @@
 import type { AiProvider, ResolvedAi } from '../config.js';
 import type { Check, CheckStep } from '../db/checks.js';
 
-const AI_PROVIDER_IMPORTS: Record<AiProvider, { fn: string; pkg: string }> = {
-  openai: { fn: 'openai', pkg: '@ai-sdk/openai' },
-  anthropic: { fn: 'anthropic', pkg: '@ai-sdk/anthropic' },
+const AI_PROVIDER_IMPORTS: Record<Exclude<AiProvider, 'openai-compatible'>, { fn: string; pkg: string }> = {
   gateway: { fn: 'gateway', pkg: 'ai' },
+  openrouter: { fn: 'openrouter', pkg: '@openrouter/ai-sdk-provider' },
+  anthropic: { fn: 'anthropic', pkg: '@ai-sdk/anthropic' },
+  openai: { fn: 'openai', pkg: '@ai-sdk/openai' },
+  google: { fn: 'google', pkg: '@ai-sdk/google' },
+  xai: { fn: 'xai', pkg: '@ai-sdk/xai' },
 };
 
 const STEP_METHODS: Record<CheckStep['type'], 'act' | 'assert'> = {
@@ -37,13 +40,29 @@ export function generateE2EConfig(
   ];
 
   if (ai !== null) {
-    const provider = AI_PROVIDER_IMPORTS[ai.provider];
-    imports.push(`import { ${provider.fn} } from '${provider.pkg}';`);
-    configEntries.push(
-      '  agents: {',
-      `    default: { model: ${provider.fn}(${JSON.stringify(ai.model)}) },`,
-      '  },',
-    );
+    if (ai.provider === 'openai-compatible') {
+      imports.push("import { createOpenAICompatible } from '@ai-sdk/openai-compatible';");
+      configEntries.push(
+        '  agents: {',
+        '    default: {',
+        '      model: createOpenAICompatible({',
+        "        name: 'openai-compatible',",
+        `        baseURL: ${JSON.stringify(ai.baseUrl)},`,
+        '        supportsStructuredOutputs: true,',
+        '        ...(process.env.OPENAI_COMPATIBLE_API_KEY ? { apiKey: process.env.OPENAI_COMPATIBLE_API_KEY } : {}),',
+        `      }).chatModel(${JSON.stringify(ai.model)}),`,
+        '    },',
+        '  },',
+      );
+    } else {
+      const provider = AI_PROVIDER_IMPORTS[ai.provider];
+      imports.push(`import { ${provider.fn} } from '${provider.pkg}';`);
+      configEntries.push(
+        '  agents: {',
+        `    default: { model: ${provider.fn}(${JSON.stringify(ai.model)}) },`,
+        '  },',
+      );
+    }
   }
 
   return [

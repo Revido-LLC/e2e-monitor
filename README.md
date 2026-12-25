@@ -18,11 +18,16 @@ Self-hosted synthetic end-to-end browser monitoring powered by [`e2e`](https://e
 | --- | --- | --- | --- |
 | `DATABASE_URL` | Yes | — | PostgreSQL connection string (wired automatically by the Railway template). |
 | `ADMIN_PASSWORD` | Yes | — | Password used to sign in to the web UI and REST API. |
-| `OPENAI_API_KEY` | No | — | OpenAI API key for plain-English AI checks. |
+| `AI_GATEWAY_API_KEY` | No | — | Vercel AI Gateway key for plain-English AI checks (`e2e init` default). |
+| `OPENROUTER_API_KEY` | No | — | OpenRouter API key for plain-English AI checks across any supported model. |
 | `ANTHROPIC_API_KEY` | No | — | Anthropic API key for plain-English AI checks. |
-| `AI_GATEWAY_API_KEY` | No | — | Vercel AI Gateway key for plain-English AI checks. |
-| `AI_PROVIDER` | No | `auto` | Provider selection: `auto`, `gateway`, `anthropic`, or `openai`. Auto-detection priority: `AI_GATEWAY_API_KEY` → `ANTHROPIC_API_KEY` → `OPENAI_API_KEY`. |
-| `AI_MODEL` | No | Provider default | Overrides the default model (`openai/gpt-6-luna-fast` for `gateway`, `claude-haiku-5-5` for `anthropic`, `gpt-6-luna` for `openai`). |
+| `OPENAI_API_KEY` | No | — | OpenAI API key for plain-English AI checks. |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | No | — | Google Gemini API key for plain-English AI checks. |
+| `XAI_API_KEY` | No | — | xAI Grok API key for plain-English AI checks. |
+| `OPENAI_COMPATIBLE_BASE_URL` | No | — | Base URL for any OpenAI-compatible `/v1` endpoint (Ollama, vLLM, LiteLLM, Groq, DeepSeek, etc.). |
+| `OPENAI_COMPATIBLE_API_KEY` | No | — | Optional API key sent to `OPENAI_COMPATIBLE_BASE_URL`. |
+| `AI_PROVIDER` | No | `auto` | Provider selection: `auto`, `gateway`, `openrouter`, `anthropic`, `openai`, `google`, `xai`, or `openai-compatible`. Auto-detection priority: `AI_GATEWAY_API_KEY` → `OPENROUTER_API_KEY` → `ANTHROPIC_API_KEY` → `OPENAI_API_KEY` → `GOOGLE_GENERATIVE_AI_API_KEY` → `XAI_API_KEY` → `OPENAI_COMPATIBLE_BASE_URL`. |
+| `AI_MODEL` | No | Provider default | Overrides the default model (`openai/gpt-6-luna-fast` for `gateway`/`openrouter`, `claude-haiku-5-5` for `anthropic`, `gpt-6-luna` for `openai`/`openai-compatible`, `gemini-3.8-flash` for `google`, `grok-4.7` for `xai`). |
 | `DATA_DIR` | No | `/data` (Docker) / `./data` | Directory for per-check replay caches and run artifacts. Mount a Railway Volume at `/data`. |
 | `PORT` | No | `3000` | HTTP listen port. |
 | `RUN_TIMEOUT_MS` | No | `120000` | Hard timeout per check run in milliseconds before killing the browser process group. |
@@ -30,7 +35,7 @@ Self-hosted synthetic end-to-end browser monitoring powered by [`e2e`](https://e
 | `MAX_RUNS_PER_CHECK` | No | `50` | Number of historical runs retained per check. |
 | `APP_BASE_URL` | No | — | Public URL of your e2e Monitor instance (used to link directly to failing runs in alerts). |
 
-> **No API key?** The app still boots and runs TypeScript **script-mode** checks. Add any of `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `AI_GATEWAY_API_KEY` in Railway Variables at any time to unlock plain-English **steps-mode** checks.
+> **No API key?** The app still boots and runs TypeScript **script-mode** checks. Add any supported key (`AI_GATEWAY_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `XAI_API_KEY`, or `OPENAI_COMPATIBLE_BASE_URL`) in Railway Variables at any time to unlock plain-English **steps-mode** checks.
 
 ## Plain-English Check Example
 

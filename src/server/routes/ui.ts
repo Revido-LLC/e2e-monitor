@@ -4,7 +4,7 @@ import type { Run, RunStatus } from '../../db/runs.js';
 import type { AppDeps } from '../app.js';
 
 export const AI_OFF_BANNER =
-  'AI steps are off. Add OPENAI_API_KEY, ANTHROPIC_API_KEY or AI_GATEWAY_API_KEY in Railway → Variables to write checks in plain English. Script checks still work.';
+  'AI steps are off. Add OPENROUTER_API_KEY, AI_GATEWAY_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, XAI_API_KEY, or OPENAI_COMPATIBLE_BASE_URL in Railway → Variables to write checks in plain English. Script checks still work.';
 
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
 

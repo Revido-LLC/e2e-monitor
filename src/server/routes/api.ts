@@ -8,7 +8,7 @@ import { z } from 'zod';
 import type { AppDeps } from '../app.js';
 
 export const AI_REQUIRED_ERROR =
-  'AI steps need an API key — set OPENAI_API_KEY, ANTHROPIC_API_KEY or AI_GATEWAY_API_KEY in Railway Variables';
+  'AI steps need an API key — set OPENROUTER_API_KEY, AI_GATEWAY_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY, XAI_API_KEY, or OPENAI_COMPATIBLE_BASE_URL in Railway Variables';
 
 const httpUrlSchema = z
   .string()

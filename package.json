@@ -14,9 +14,13 @@
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.128",
+    "@ai-sdk/google": "^4.0.149",
     "@ai-sdk/openai": "^4.0.144",
+    "@ai-sdk/openai-compatible": "^3.0.112",
+    "@ai-sdk/xai": "^5.0.70",
     "@e2e-dev/web": "^0.17.2",
     "@hono/node-server": "^2.2.0",
+    "@openrouter/ai-sdk-provider": "^3.1.0",
     "ai": "^7.1.20",
     "croner": "^11.2.1",
     "e2e": "^0.26.1",

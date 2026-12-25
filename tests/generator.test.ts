@@ -54,6 +54,53 @@ describe('generateE2EConfig', () => {
     expect(out).not.toContain('@ai-sdk/');
   });
 
+  it('emits openrouter config with @openrouter/ai-sdk-provider import', () => {
+    const out = generateE2EConfig(
+      { targetUrl: 'https://example.com' },
+      { provider: 'openrouter', model: 'openai/gpt-6-luna-fast' },
+    );
+
+    expect(out).toContain("import { openrouter } from '@openrouter/ai-sdk-provider';");
+    expect(out).toContain(`openrouter(${JSON.stringify('openai/gpt-6-luna-fast')})`);
+  });
+
+  it('emits google config with @ai-sdk/google import', () => {
+    const out = generateE2EConfig(
+      { targetUrl: 'https://example.com' },
+      { provider: 'google', model: 'gemini-3.8-flash' },
+    );
+
+    expect(out).toContain("import { google } from '@ai-sdk/google';");
+    expect(out).toContain(`google(${JSON.stringify('gemini-3.8-flash')})`);
+  });
+
+  it('emits xai config with @ai-sdk/xai import', () => {
+    const out = generateE2EConfig(
+      { targetUrl: 'https://example.com' },
+      { provider: 'xai', model: 'grok-4.7' },
+    );
+
+    expect(out).toContain("import { xai } from '@ai-sdk/xai';");
+    expect(out).toContain(`xai(${JSON.stringify('grok-4.7')})`);
+  });
+
+  it('emits openai-compatible config with @ai-sdk/openai-compatible and baseURL', () => {
+    const out = generateE2EConfig(
+      { targetUrl: 'https://example.com' },
+      {
+        provider: 'openai-compatible',
+        model: 'gpt-6-luna',
+        baseUrl: 'https://llm.example.com/v1',
+      },
+    );
+
+    expect(out).toContain("import { createOpenAICompatible } from '@ai-sdk/openai-compatible';");
+    expect(out).toContain(`baseURL: ${JSON.stringify('https://llm.example.com/v1')}`);
+    expect(out).toContain('supportsStructuredOutputs: true');
+    expect(out).toContain('process.env.OPENAI_COMPATIBLE_API_KEY');
+    expect(out).toContain(`.chatModel(${JSON.stringify('gpt-6-luna')})`);
+  });
+
   it('omits agents and AI imports when ai is null', () => {
     const out = generateE2EConfig(
       { targetUrl: 'https://example.com' },
@@ -188,6 +235,26 @@ describe('generateE2ETest', () => {
           { targetUrl: 'https://example.com' },
           { provider: 'anthropic', model: 'claude-haiku-5-5' },
         ),
+        'e2e.openrouter.config.ts': generateE2EConfig(
+          { targetUrl: 'https://example.com' },
+          { provider: 'openrouter', model: 'openai/gpt-6-luna-fast' },
+        ),
+        'e2e.google.config.ts': generateE2EConfig(
+          { targetUrl: 'https://example.com' },
+          { provider: 'google', model: 'gemini-3.8-flash' },
+        ),
+        'e2e.xai.config.ts': generateE2EConfig(
+          { targetUrl: 'https://example.com' },
+          { provider: 'xai', model: 'grok-4.7' },
+        ),
+        'e2e.openai-compatible.config.ts': generateE2EConfig(
+          { targetUrl: 'https://example.com' },
+          {
+            provider: 'openai-compatible',
+            model: 'gpt-6-luna',
+            baseUrl: 'https://llm.example.com/v1',
+          },
+        ),
         'e2e.no-ai.config.ts': generateE2EConfig(
           { targetUrl: 'https://example.com' },
           null,
@@ -210,6 +277,7 @@ describe('generateE2ETest', () => {
               strict: true,
               noEmit: true,
               skipLibCheck: true,
+              types: ['node'],
             },
             include: ['./*.ts'],
           },

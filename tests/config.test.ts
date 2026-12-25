@@ -81,6 +81,79 @@ describe('loadConfig', () => {
     ).toThrow(/AI_PROVIDER/);
   });
 
+  it('auto-detects openrouter, google, xai, and openai-compatible', () => {
+    expect(resolveAi({ OPENROUTER_API_KEY: 'sk-or' })).toEqual({
+      provider: 'openrouter',
+      model: DEFAULT_MODELS.openrouter,
+    });
+    expect(resolveAi({ GOOGLE_GENERATIVE_AI_API_KEY: 'sk-google' })).toEqual({
+      provider: 'google',
+      model: DEFAULT_MODELS.google,
+    });
+    expect(resolveAi({ XAI_API_KEY: 'sk-xai' })).toEqual({
+      provider: 'xai',
+      model: DEFAULT_MODELS.xai,
+    });
+    expect(
+      resolveAi({ OPENAI_COMPATIBLE_BASE_URL: 'https://llm.example.com/v1' }),
+    ).toEqual({
+      provider: 'openai-compatible',
+      model: DEFAULT_MODELS['openai-compatible'],
+      baseUrl: 'https://llm.example.com/v1',
+    });
+  });
+
+  it('prefers openrouter over anthropic when both keys are set', () => {
+    expect(
+      resolveAi({
+        OPENROUTER_API_KEY: 'sk-or',
+        ANTHROPIC_API_KEY: 'sk-ant',
+        OPENAI_API_KEY: 'sk-openai',
+      }),
+    ).toEqual({
+      provider: 'openrouter',
+      model: DEFAULT_MODELS.openrouter,
+    });
+  });
+
+  it('respects full auto-detection priority order', () => {
+    expect(
+      resolveAi({
+        OPENAI_API_KEY: 'sk-openai',
+        GOOGLE_GENERATIVE_AI_API_KEY: 'sk-google',
+        XAI_API_KEY: 'sk-xai',
+        OPENAI_COMPATIBLE_BASE_URL: 'https://llm.example.com/v1',
+      }),
+    ).toEqual({ provider: 'openai', model: DEFAULT_MODELS.openai });
+
+    expect(
+      resolveAi({
+        GOOGLE_GENERATIVE_AI_API_KEY: 'sk-google',
+        XAI_API_KEY: 'sk-xai',
+        OPENAI_COMPATIBLE_BASE_URL: 'https://llm.example.com/v1',
+      }),
+    ).toEqual({ provider: 'google', model: DEFAULT_MODELS.google });
+
+    expect(
+      resolveAi({
+        XAI_API_KEY: 'sk-xai',
+        OPENAI_COMPATIBLE_BASE_URL: 'https://llm.example.com/v1',
+      }),
+    ).toEqual({ provider: 'xai', model: DEFAULT_MODELS.xai });
+  });
+
+  it('throws on invalid OPENAI_COMPATIBLE_BASE_URL', () => {
+    expect(() =>
+      resolveAi({ OPENAI_COMPATIBLE_BASE_URL: 'not-a-url' }),
+    ).toThrow(/OPENAI_COMPATIBLE_BASE_URL/);
+    expect(() =>
+      resolveAi({ OPENAI_COMPATIBLE_BASE_URL: 'ftp://example.com/v1' }),
+    ).toThrow(/OPENAI_COMPATIBLE_BASE_URL/);
+    expect(() =>
+      resolveAi({ AI_PROVIDER: 'openai-compatible' }),
+    ).toThrow(/OPENAI_COMPATIBLE_BASE_URL/);
+  });
+
   it('throws when MAX_CONCURRENT_RUNS is 0 or invalid', () => {
     expect(() =>
       loadConfig({ ...baseEnv, MAX_CONCURRENT_RUNS: '0' }),

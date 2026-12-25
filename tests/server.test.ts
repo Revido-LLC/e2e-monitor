@@ -8,13 +8,8 @@ import type { Run, RunsRepo, RunTrigger } from '../src/db/runs.js';
 import type { Executor } from '../src/runner/executor.js';
 import type { Scheduler } from '../src/scheduler/scheduler.js';
 import { createApp } from '../src/server/app.js';
-import { resolveArtifactPath } from '../src/server/routes/api.js';
-
-const AI_REQUIRED_ERROR =
-  'AI steps need an API key — set OPENAI_API_KEY, ANTHROPIC_API_KEY or AI_GATEWAY_API_KEY in Railway Variables';
-
-const AI_OFF_BANNER =
-  'AI steps are off. Add OPENAI_API_KEY, ANTHROPIC_API_KEY or AI_GATEWAY_API_KEY in Railway → Variables to write checks in plain English. Script checks still work.';
+import { AI_REQUIRED_ERROR, resolveArtifactPath } from '../src/server/routes/api.js';
+import { AI_OFF_BANNER } from '../src/server/routes/ui.js';
 
 function makeConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   return {

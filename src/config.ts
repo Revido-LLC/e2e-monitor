@@ -1,8 +1,16 @@
-export type AiProvider = 'openai' | 'anthropic' | 'gateway';
+export type AiProvider =
+  | 'gateway'
+  | 'openrouter'
+  | 'anthropic'
+  | 'openai'
+  | 'google'
+  | 'xai'
+  | 'openai-compatible';
 
 export type ResolvedAi = {
   provider: AiProvider;
   model: string;
+  baseUrl?: string;
 };
 
 export interface AppConfig {
@@ -19,26 +27,42 @@ export interface AppConfig {
 
 /**
  * Default model IDs per AI provider.
- * - openai: `gpt-6-luna` (recommended in e2e docs for @ai-sdk/openai)
- * - anthropic: `claude-haiku-5-5` (fast/cost-effective tier in @ai-sdk/anthropic with forcedToolUse support)
  * - gateway: `openai/gpt-6-luna-fast` (default in `e2e init` for Vercel AI Gateway)
+ * - openrouter: `openai/gpt-6-luna-fast` (default in `e2e init` for OpenRouter)
+ * - anthropic: `claude-haiku-5-5` (fast/cost-effective tier in @ai-sdk/anthropic with forcedToolUse support)
+ * - openai: `gpt-6-luna` (recommended in e2e docs for @ai-sdk/openai)
+ * - google: `gemini-3.8-flash` (recommended in e2e docs for @ai-sdk/google)
+ * - xai: `grok-4.7` (recommended in e2e docs for @ai-sdk/xai)
+ * - openai-compatible: `gpt-6-luna` (default in `e2e init` for OpenAI-compatible endpoints)
  */
 export const DEFAULT_MODELS: Record<AiProvider, string> = {
-  openai: 'gpt-6-luna',
-  anthropic: 'claude-haiku-5-5',
   gateway: 'openai/gpt-6-luna-fast',
+  openrouter: 'openai/gpt-6-luna-fast',
+  anthropic: 'claude-haiku-5-5',
+  openai: 'gpt-6-luna',
+  google: 'gemini-3.8-flash',
+  xai: 'grok-4.7',
+  'openai-compatible': 'gpt-6-luna',
 };
 
 const PROVIDER_KEY_ENV: Record<AiProvider, string> = {
   gateway: 'AI_GATEWAY_API_KEY',
+  openrouter: 'OPENROUTER_API_KEY',
   anthropic: 'ANTHROPIC_API_KEY',
   openai: 'OPENAI_API_KEY',
+  google: 'GOOGLE_GENERATIVE_AI_API_KEY',
+  xai: 'XAI_API_KEY',
+  'openai-compatible': 'OPENAI_COMPATIBLE_BASE_URL',
 };
 
 const AUTO_DETECTION_ORDER: readonly AiProvider[] = [
   'gateway',
+  'openrouter',
   'anthropic',
   'openai',
+  'google',
+  'xai',
+  'openai-compatible',
 ];
 
 function readEnv(env: NodeJS.ProcessEnv, key: string): string | undefined {
@@ -47,7 +71,43 @@ function readEnv(env: NodeJS.ProcessEnv, key: string): string | undefined {
 }
 
 function isAiProvider(value: string): value is AiProvider {
-  return value === 'openai' || value === 'anthropic' || value === 'gateway';
+  return (
+    value === 'gateway' ||
+    value === 'openrouter' ||
+    value === 'anthropic' ||
+    value === 'openai' ||
+    value === 'google' ||
+    value === 'xai' ||
+    value === 'openai-compatible'
+  );
+}
+
+function buildResolvedAi(
+  provider: AiProvider,
+  model: string,
+  env: NodeJS.ProcessEnv,
+): ResolvedAi {
+  if (provider !== 'openai-compatible') {
+    return { provider, model };
+  }
+  const baseUrl = readEnv(env, 'OPENAI_COMPATIBLE_BASE_URL');
+  if (baseUrl === undefined) {
+    throw new Error('AI_PROVIDER=openai-compatible but OPENAI_COMPATIBLE_BASE_URL is not set.');
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(baseUrl);
+  } catch {
+    throw new Error(
+      `Invalid OPENAI_COMPATIBLE_BASE_URL: "${baseUrl}". Expected a valid http(s) URL.`,
+    );
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(
+      `Invalid OPENAI_COMPATIBLE_BASE_URL: "${baseUrl}". Expected an http(s) URL.`,
+    );
+  }
+  return { provider, model, baseUrl };
 }
 
 function parsePositiveInt(
@@ -81,10 +141,7 @@ export function resolveAi(env: NodeJS.ProcessEnv): ResolvedAi | null {
   if (rawProvider === 'auto') {
     for (const provider of AUTO_DETECTION_ORDER) {
       if (readEnv(env, PROVIDER_KEY_ENV[provider]) !== undefined) {
-        return {
-          provider,
-          model: modelOverride ?? DEFAULT_MODELS[provider],
-        };
+        return buildResolvedAi(provider, modelOverride ?? DEFAULT_MODELS[provider], env);
       }
     }
     return null;
@@ -92,7 +149,7 @@ export function resolveAi(env: NodeJS.ProcessEnv): ResolvedAi | null {
 
   if (!isAiProvider(rawProvider)) {
     throw new Error(
-      `Invalid AI_PROVIDER: "${rawProvider}". Expected one of: auto, openai, anthropic, gateway.`,
+      `Invalid AI_PROVIDER: "${rawProvider}". Expected one of: auto, gateway, openrouter, anthropic, openai, google, xai, openai-compatible.`,
     );
   }
 
@@ -101,10 +158,7 @@ export function resolveAi(env: NodeJS.ProcessEnv): ResolvedAi | null {
     throw new Error(`AI_PROVIDER=${rawProvider} but ${requiredKey} is not set.`);
   }
 
-  return {
-    provider: rawProvider,
-    model: modelOverride ?? DEFAULT_MODELS[rawProvider],
-  };
+  return buildResolvedAi(rawProvider, modelOverride ?? DEFAULT_MODELS[rawProvider], env);
 }
 
 /**
