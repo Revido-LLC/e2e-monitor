@@ -67,7 +67,7 @@ jobs:
             type=raw,value=e2e-${{ steps.versions.outputs.e2e }}
 
       - name: Build image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64
