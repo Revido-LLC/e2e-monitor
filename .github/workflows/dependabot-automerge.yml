@@ -34,10 +34,11 @@ jobs:
         if: steps.metadata.outputs.update-type == 'version-update:semver-major'
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if ! gh pr view "$PR_URL" --json labels --jq '.labels[].name' | grep -qx 'needs-review'; then
-            gh label create needs-review --description "Major dependency update requiring manual review" --color "d93f0b" --force || true
+            gh label create needs-review --description "Major dependency update requiring manual review" --color "d93f0b" --force
             gh pr edit "$PR_URL" --add-label "needs-review"
             gh pr comment "$PR_URL" --body "Major upstream bump — review e2e changelog before merging."
           fi
