@@ -8,6 +8,14 @@ export const AI_OFF_BANNER =
 
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
 
+const EXAMPLE_CHECK_SCRIPT = `import { test } from '@e2e-dev/web';
+import { expect } from 'e2e';
+
+test('Example Domain loads', async ({ app, screen }) => {
+  await app.open('/');
+  await expect(screen.getByRole('heading', 'Example Domain')).toBeVisible();
+});`;
+
 const DEFAULT_SCRIPT_TEMPLATE = `import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 
@@ -254,7 +262,7 @@ export function renderLoginPage(errorMessage?: string): string {
 </html>`;
 }
 
-function renderLayout(deps: AppDeps, title: string, content: string): string {
+function renderLayout(deps: AppDeps, title: string, content: string, extraHead = ''): string {
   const aiFooter = deps.config.ai
     ? `AI: ${escapeHtml(deps.config.ai.provider)} · ${escapeHtml(deps.config.ai.model)}`
     : 'AI: not configured';
@@ -269,6 +277,7 @@ function renderLayout(deps: AppDeps, title: string, content: string): string {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${escapeHtml(title)} · e2e Monitor</title>
+  ${extraHead}
   <style>${BASE_STYLES}</style>
 </head>
 <body>
@@ -481,6 +490,7 @@ function renderCheckEditorForm(deps: AppDeps, check: Check | null): string {
 }
 
 function renderRunScript(): string {
+  const exampleScriptJson = JSON.stringify(EXAMPLE_CHECK_SCRIPT).replace(/</g, '\\u003c');
   return `<script>
     async function triggerCheckRun(checkId, noCache) {
       const res = await fetch('/api/checks/' + encodeURIComponent(checkId) + '/run', {
@@ -494,6 +504,29 @@ function renderRunScript(): string {
         return;
       }
       alert(data.error || 'Could not start run (' + res.status + ')');
+    }
+
+    async function createExampleCheck() {
+      const res = await fetch('/api/checks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Example Domain (sample)',
+          targetUrl: 'https://example.com',
+          mode: 'script',
+          steps: [],
+          script: ${exampleScriptJson},
+          cron: '0 * * * *',
+          enabled: false,
+          alertOnRecovery: true,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 201 && data.id) {
+        window.location.href = '/checks/' + encodeURIComponent(data.id);
+        return;
+      }
+      alert(data.error || 'Could not create example check (' + res.status + ')');
     }
   </script>`;
 }
@@ -537,7 +570,10 @@ export function createUiRoutes(deps: AppDeps): Hono {
       <div class="card" style="padding:0; overflow-x:auto">
         ${
           allChecks.length === 0
-            ? `<div style="padding:32px; text-align:center" class="muted">No checks yet. <a href="/checks/new">Create your first check</a>.</div>`
+            ? `<div style="padding:32px; text-align:center" class="muted">
+                <p style="margin-top:0">No checks yet. <a href="/checks/new">Create your first check</a> or try a sample check right away.</p>
+                <button class="btn btn-primary" type="button" onclick="createExampleCheck()">Create Example Check</button>
+              </div>`
             : `<table>
                 <thead>
                   <tr>
@@ -698,13 +734,15 @@ export function createUiRoutes(deps: AppDeps): Hono {
           </div>`
         : '';
 
+    const isRunning = run.status === 'running';
+    const extraHead = isRunning ? '<meta http-equiv="refresh" content="3" />' : '';
     const content = `
       <div class="row-between" style="margin-bottom:16px">
         <div>
           <h1 style="margin:0">Run ${escapeHtml(run.id.slice(0, 8))}</h1>
           <div class="muted" style="margin-top:4px">
             ${statusBadge(run.status)}
-            ${check ? ` · <a href="/checks/${encodeURIComponent(check.id)}">${escapeHtml(check.name)}</a>` : ''}
+            ${check ? ` · <a href="/checks/${encodeURIComponent(check.id)}">${escapeHtml(check.name)}</a>` : ''}${isRunning ? ' · Auto-refreshing every 3s…' : ''}
           </div>
         </div>
         <a class="btn" href="${check ? `/checks/${encodeURIComponent(check.id)}` : '/'}">← Back</a>
@@ -731,7 +769,7 @@ export function createUiRoutes(deps: AppDeps): Hono {
       ${reportHtml}
     `;
 
-    return c.html(renderLayout(deps, `Run ${run.id.slice(0, 8)}`, content));
+    return c.html(renderLayout(deps, `Run ${run.id.slice(0, 8)}`, content, extraHead));
   });
 
   return ui;

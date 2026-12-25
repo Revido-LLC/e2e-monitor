@@ -713,6 +713,43 @@ describe('server', () => {
       expect(runHtml).toContain('1.23s');
       expect(runHtml).toContain(`/api/runs/${run.id}/artifacts/shot.png`);
       expect(runHtml).toContain('&quot;passed&quot;: 1');
+      expect(runHtml).not.toContain('http-equiv="refresh"');
+    });
+
+    it('shows Create Example Check button on empty dashboard and auto-refreshes running run pages', async () => {
+      const deps = makeFakeDeps(makeConfig({ dataDir: tempDataDir }));
+      const app = createApp(deps);
+      const cookie = await loginAndGetCookie(app);
+
+      const emptyDashRes = await app.request('/', { headers: { Cookie: cookie } });
+      expect(emptyDashRes.status).toBe(200);
+      const emptyDashHtml = await emptyDashRes.text();
+      expect(emptyDashHtml).toContain('Create Example Check');
+
+      const check = await deps.checks.createCheck({
+        name: 'Running check',
+        targetUrl: 'https://example.com',
+        mode: 'script',
+        steps: [],
+        script: "import { test } from '@e2e-dev/web';",
+        cron: '0 * * * *',
+        enabled: false,
+        alertWebhookUrl: null,
+        alertOnRecovery: true,
+      });
+      const runningRun = await deps.runs.createRun({
+        checkId: check.id,
+        trigger: 'manual',
+        noCache: false,
+      });
+
+      const runningRes = await app.request(`/runs/${runningRun.id}`, {
+        headers: { Cookie: cookie },
+      });
+      expect(runningRes.status).toBe(200);
+      const runningHtml = await runningRes.text();
+      expect(runningHtml).toContain('<meta http-equiv="refresh" content="3" />');
+      expect(runningHtml).toContain('Auto-refreshing every 3s');
     });
   });
 });
