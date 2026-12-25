@@ -5,3 +5,4 @@ data/
 .e2e/
 .superpowers/
 coverage/
+tests/.tmp/
