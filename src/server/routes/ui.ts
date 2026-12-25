@@ -11,9 +11,9 @@ const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
 const EXAMPLE_CHECK_SCRIPT = `import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 
-test('Example Domain loads', async ({ app, screen }) => {
-  await app.open('/');
-  await expect(screen.getByRole('heading', 'Example Domain')).toBeVisible();
+test('Monitor login page renders', async ({ app, screen }) => {
+  await app.open('/login');
+  await expect(screen.getByRole('heading', 'Sign in')).toBeVisible();
 });`;
 
 const DEFAULT_SCRIPT_TEMPLATE = `import { test } from '@e2e-dev/web';
@@ -489,8 +489,9 @@ function renderCheckEditorForm(deps: AppDeps, check: Check | null): string {
   `;
 }
 
-function renderRunScript(): string {
+function renderRunScript(port: number): string {
   const exampleScriptJson = JSON.stringify(EXAMPLE_CHECK_SCRIPT).replace(/</g, '\\u003c');
+  const exampleTargetUrl = JSON.stringify(`http://127.0.0.1:${port}`);
   return `<script>
     async function triggerCheckRun(checkId, noCache) {
       const res = await fetch('/api/checks/' + encodeURIComponent(checkId) + '/run', {
@@ -511,8 +512,8 @@ function renderRunScript(): string {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: 'Example Domain (sample)',
-          targetUrl: 'https://example.com',
+          name: 'Self-check: Login page (sample)',
+          targetUrl: ${exampleTargetUrl},
           mode: 'script',
           steps: [],
           script: ${exampleScriptJson},
@@ -589,7 +590,7 @@ export function createUiRoutes(deps: AppDeps): Hono {
               </table>`
         }
       </div>
-      ${renderRunScript()}
+      ${renderRunScript(deps.config.port)}
     `;
 
     return c.html(renderLayout(deps, 'Dashboard', content));
@@ -675,7 +676,7 @@ export function createUiRoutes(deps: AppDeps): Hono {
               </table>`
         }
       </div>
-      ${renderRunScript()}
+      ${renderRunScript(deps.config.port)}
     `;
 
     return c.html(renderLayout(deps, check.name, content));

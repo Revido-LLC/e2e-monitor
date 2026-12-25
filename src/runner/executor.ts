@@ -147,8 +147,14 @@ async function readReport(path: string): Promise<Record<string, unknown> | null>
   }
 }
 
+const ANSI_PATTERN = /[\u001b\u009b]\[[0-9;]*[a-zA-Z]/g;
+
+function stripAnsi(text: string): string {
+  return text.replace(ANSI_PATTERN, '');
+}
+
 function tail(text: string): string {
-  const trimmed = text.trim();
+  const trimmed = stripAnsi(text).trim();
   return trimmed.length > ERROR_TAIL_CHARS ? trimmed.slice(-ERROR_TAIL_CHARS) : trimmed;
 }
 
@@ -218,7 +224,7 @@ export function createExecutor(opts: ExecutorOptions): Executor {
         });
       };
 
-      const childEnv: NodeJS.ProcessEnv = { ...process.env, CI: '1' };
+      const childEnv: NodeJS.ProcessEnv = { ...process.env, CI: '1', NO_COLOR: '1' };
       delete childEnv.ADMIN_PASSWORD;
       delete childEnv.DATABASE_URL;
 

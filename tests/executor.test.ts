@@ -176,12 +176,27 @@ describe('createExecutor', () => {
       expect(calls[0]!.options.env.ADMIN_PASSWORD).toBeUndefined();
       expect(calls[0]!.options.env.DATABASE_URL).toBeUndefined();
       expect(calls[0]!.options.env.CI).toBe('1');
+      expect(calls[0]!.options.env.NO_COLOR).toBe('1');
     } finally {
       if (prevAdmin === undefined) delete process.env.ADMIN_PASSWORD;
       else process.env.ADMIN_PASSWORD = prevAdmin;
       if (prevDb === undefined) delete process.env.DATABASE_URL;
       else process.env.DATABASE_URL = prevDb;
     }
+  });
+
+  it('strips ANSI escape codes from errorMessage on failure', async () => {
+    const { spawnFn } = makeSpawn(async ({ options, child }) => {
+      await writeReport(options.cwd);
+      child.stderr.write('\u001b[31mFAIL\u001b[39m assertion failed\n');
+      child.finish(1);
+    });
+    const executor = createExecutor({ dataDir, ai: null, runTimeoutMs: 5000, maxConcurrentRuns: 2, spawnFn });
+
+    const result = await executor.executeCheck(makeCheck(), 'run-ansi');
+
+    expect(result.status).toBe('failed');
+    expect(result.errorMessage).toBe('FAIL assertion failed');
   });
 
   it('repairs a node_modules symlink that points elsewhere', async () => {
