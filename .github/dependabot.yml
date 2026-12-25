@@ -1,0 +1,27 @@
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "daily"
+    groups:
+      e2e:
+        patterns:
+          - "e2e"
+          - "@e2e-dev/*"
+      other:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "e2e"
+          - "@e2e-dev/*"
+
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
