@@ -306,6 +306,33 @@ describe('sendAlert', () => {
     expect(secondBody.embeds.length).toBeGreaterThan(0);
   });
 
+  it('clamps Discord content to <= 2000 chars on long error messages', async () => {
+    const { fetchFn, calls } = makeMockFetch();
+    const longError = 'Error: '.repeat(500);
+
+    const result = await sendAlert({
+      check: makeCheck({
+        alertWebhookUrl: 'https://discord.com/api/webhooks/123/abc',
+      }),
+      runId: 'run-disc-long',
+      previousStatus: 'passed',
+      newStatus: 'failed',
+      durationMs: 4200,
+      errorMessage: longError,
+      fetchFn,
+    });
+
+    expect(result).toEqual({ sent: true });
+    expect(calls).toHaveLength(1);
+    const body = JSON.parse(String(calls[0].init?.body)) as {
+      content: string;
+      embeds: Array<{ fields: Array<{ name: string; value: string }> }>;
+    };
+    expect(body.content.length).toBeLessThanOrEqual(2000);
+    const errorField = body.embeds[0].fields.find((f) => f.name === 'Error');
+    expect(errorField?.value.length).toBe(1024);
+  });
+
   it('formats generic webhook payload accurately for failed and recovered events', async () => {
     const { fetchFn, calls } = makeMockFetch();
     const check = makeCheck({

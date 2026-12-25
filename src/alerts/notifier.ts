@@ -58,11 +58,11 @@ interface AlertContext {
   isRecovery: boolean;
 }
 
-function buildSummaryText(ctx: AlertContext): string {
+function buildSummaryText(ctx: AlertContext, includeError = true): string {
   if (ctx.isRecovery) {
     return `✅ Check "${ctx.check.name}" recovered (${ctx.durationMs}ms) — ${ctx.check.targetUrl}`;
   }
-  const detail = ctx.errorMessage ? `: ${ctx.errorMessage}` : '';
+  const detail = includeError && ctx.errorMessage ? `: ${ctx.errorMessage}` : '';
   return `❌ Check "${ctx.check.name}" ${ctx.newStatus} (${ctx.durationMs}ms) — ${ctx.check.targetUrl}${detail}`;
 }
 
@@ -111,9 +111,10 @@ function buildSlackPayload(ctx: AlertContext): Record<string, unknown> {
 }
 
 function buildDiscordPayload(ctx: AlertContext): Record<string, unknown> {
-  const content = buildSummaryText(ctx);
+  // Discord enforces a 2,000-char limit on `content`; detailed errors live in `embed.fields`.
+  const content = buildSummaryText(ctx, false).slice(0, 2000);
   const fields: Array<{ name: string; value: string; inline: boolean }> = [
-    { name: 'Target', value: ctx.check.targetUrl, inline: false },
+    { name: 'Target', value: ctx.check.targetUrl.slice(0, 1024), inline: false },
     { name: 'Status', value: ctx.newStatus, inline: true },
     { name: 'Duration', value: `${ctx.durationMs}ms`, inline: true },
   ];
@@ -127,9 +128,10 @@ function buildDiscordPayload(ctx: AlertContext): Record<string, unknown> {
   }
 
   const embed: Record<string, unknown> = {
-    title: ctx.isRecovery
+    title: (ctx.isRecovery
       ? `Recovered: ${ctx.check.name}`
-      : `Check ${ctx.newStatus}: ${ctx.check.name}`,
+      : `Check ${ctx.newStatus}: ${ctx.check.name}`
+    ).slice(0, 256),
     color: ctx.isRecovery ? 0x22c55e : 0xef4444,
     fields,
     timestamp: new Date().toISOString(),
