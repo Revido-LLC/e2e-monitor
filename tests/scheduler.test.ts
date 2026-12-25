@@ -185,6 +185,7 @@ describe('createScheduler', () => {
   });
 
   it('upsertJob replaces on cron change, keeps unchanged, and removes when disabled', () => {
+    vi.useFakeTimers({ now: new Date('2026-01-01T00:01:00.000Z') });
     const fakes = createFakes();
     const scheduler = createScheduler({
       checks: fakes.checks,

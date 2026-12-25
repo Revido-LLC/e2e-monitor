@@ -37,6 +37,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          gh pr merge --disable-auto "$PR_URL" || true
           if ! gh pr view "$PR_URL" --json labels --jq '.labels[].name' | grep -qx 'needs-review'; then
             gh label create needs-review --description "Major dependency update requiring manual review" --color "d93f0b" --force
             gh pr edit "$PR_URL" --add-label "needs-review"

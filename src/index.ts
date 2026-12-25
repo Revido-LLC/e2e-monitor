@@ -74,6 +74,11 @@ async function main(): Promise<void> {
     shuttingDown = true;
     console.log(`Received ${signal}, shutting down...`);
     scheduler.stopAll();
+    const forceTimer = setTimeout(() => {
+      console.error('Shutdown timed out after 10s, forcing exit.');
+      process.exit(1);
+    }, 10_000);
+    forceTimer.unref();
     server.close(() => {
       pool
         .end()
@@ -85,6 +90,7 @@ async function main(): Promise<void> {
           },
         );
     });
+    (server as { closeIdleConnections?: () => void }).closeIdleConnections?.();
   };
 
   process.on('SIGTERM', () => shutdown('SIGTERM'));

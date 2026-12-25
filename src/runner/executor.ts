@@ -218,11 +218,15 @@ export function createExecutor(opts: ExecutorOptions): Executor {
         });
       };
 
+      const childEnv: NodeJS.ProcessEnv = { ...process.env, CI: '1' };
+      delete childEnv.ADMIN_PASSWORD;
+      delete childEnv.DATABASE_URL;
+
       let child: ChildProcess;
       try {
         child = spawnFn(process.execPath, args, {
           cwd,
-          env: { ...process.env, CI: '1' },
+          env: childEnv,
           detached: true,
           stdio: ['ignore', 'pipe', 'pipe'],
         });
@@ -243,7 +247,7 @@ export function createExecutor(opts: ExecutorOptions): Executor {
       child.on('exit', (code: number | null, signal: NodeJS.Signals | null) => {
         exitInfo = { code, signal };
         // A grandchild that escaped the group could hold stdio open forever.
-        graceTimer = setTimeout(finish, CLOSE_GRACE_MS);
+        graceTimer ??= setTimeout(finish, CLOSE_GRACE_MS);
       });
       child.on('close', (code: number | null, signal: NodeJS.Signals | null) => {
         exitInfo ??= { code, signal };

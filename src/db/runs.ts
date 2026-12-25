@@ -147,6 +147,16 @@ export function createRunsRepo(pool: Queryable) {
       return result.rows.map(mapRunRow);
     },
 
+    async listRunIdsForCheck(checkId: string): Promise<string[]> {
+      const result = await pool.query<{ id: string }>(
+        `SELECT id
+         FROM runs
+         WHERE check_id = $1`,
+        [checkId],
+      );
+      return result.rows.map((row) => row.id);
+    },
+
     async getRun(id: string): Promise<Run | null> {
       const result = await pool.query<RunRow>(
         `SELECT ${RUN_COLUMNS}
@@ -165,7 +175,7 @@ export function createRunsRepo(pool: Queryable) {
            SELECT id
            FROM runs
            WHERE check_id = $1
-           ORDER BY started_at DESC
+           ORDER BY started_at DESC, id DESC
            OFFSET $2
          )
          RETURNING id`,

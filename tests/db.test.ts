@@ -338,6 +338,19 @@ describe('createRunsRepo', () => {
     expect(pool.queries[1].params).toEqual(['check-1', 10]);
   });
 
+  it('listRunIdsForCheck returns all run IDs for a check', async () => {
+    const pool = createFakePool(() => ({
+      rows: [{ id: 'run-1' }, { id: 'run-2' }],
+    }));
+    const repo = createRunsRepo(pool as never);
+
+    const ids = await repo.listRunIdsForCheck('check-1');
+
+    expect(ids).toEqual(['run-1', 'run-2']);
+    expect(pool.queries[0].text).toMatch(/SELECT id\s+FROM runs\s+WHERE check_id = \$1/i);
+    expect(pool.queries[0].params).toEqual(['check-1']);
+  });
+
   it('getRun returns mapped run or null', async () => {
     const pool = createFakePool((_text, params) =>
       params?.[0] === 'run-1' ? { rows: [makeRunRow()] } : { rows: [] },
@@ -358,6 +371,7 @@ describe('createRunsRepo', () => {
 
     expect(deleted).toEqual(['run-old-1', 'run-old-2']);
     expect(pool.queries[0].text).toMatch(/DELETE FROM runs/i);
+    expect(pool.queries[0].text).toMatch(/ORDER BY started_at DESC, id DESC/i);
     expect(pool.queries[0].text).toMatch(/OFFSET \$2/i);
     expect(pool.queries[0].text).toMatch(/RETURNING id/i);
     expect(pool.queries[0].params).toEqual(['check-1', 50]);

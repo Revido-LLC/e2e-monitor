@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs';
-import { realpath, stat } from 'node:fs/promises';
+import { realpath, rm, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { Cron } from 'croner';
@@ -249,7 +249,7 @@ export function createApiRoutes(deps: AppDeps): Hono {
       }
     }
 
-    if (parsed.data.mode === 'steps' && deps.config.ai === null) {
+    if (parsed.data.mode === 'steps' && deps.config.ai === null && existing.mode !== 'steps') {
       return c.json({ error: AI_REQUIRED_ERROR }, 400);
     }
 
@@ -264,11 +264,25 @@ export function createApiRoutes(deps: AppDeps): Hono {
 
   api.delete('/checks/:id', async (c) => {
     const id = c.req.param('id');
+    const runIds = await deps.runs.listRunIdsForCheck(id);
     const deleted = await deps.checks.deleteCheck(id);
     if (!deleted) {
       return c.json({ error: 'Check not found' }, 404);
     }
     deps.scheduler.removeJob(id);
+
+    const dirsToRemove = [
+      resolve(deps.config.dataDir, 'checks', id),
+      ...runIds.map((runId) => resolve(deps.config.dataDir, 'runs', runId)),
+    ];
+    await Promise.all(
+      dirsToRemove.map((dir) =>
+        rm(dir, { recursive: true, force: true }).catch((err) => {
+          console.error(`Failed to clean up directory ${dir}:`, err);
+        }),
+      ),
+    );
+
     return c.json({ ok: true }, 200);
   });
 
@@ -376,6 +390,7 @@ export function createApiRoutes(deps: AppDeps): Hono {
         'Content-Type': contentType,
         'Content-Length': String(targetStat.size),
         'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "sandbox; default-src 'none'",
       },
     });
   });

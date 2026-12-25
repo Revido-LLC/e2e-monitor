@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -106,6 +106,9 @@ function makeFakeDeps(config: AppConfig) {
     }),
     listRunsForCheck: vi.fn(async (checkId: string, limit = 50) =>
       [...runsStore.values()].filter((r) => r.checkId === checkId).slice(0, limit),
+    ),
+    listRunIdsForCheck: vi.fn(async (checkId: string) =>
+      [...runsStore.values()].filter((r) => r.checkId === checkId).map((r) => r.id),
     ),
     getRun: vi.fn(async (id: string) => runsStore.get(id) ?? null),
     pruneOldRuns: vi.fn(async () => []),
@@ -332,6 +335,58 @@ describe('server', () => {
       expect(newHtml).toContain(AI_OFF_BANNER);
       expect(newHtml).toMatch(/value="steps"[^>]*disabled/);
       expect(newHtml).toMatch(/value="script"[^>]*checked/);
+      expect(newHtml).toContain('@e2e-dev/web');
+      expect(newHtml).toContain('app.open');
+      expect(newHtml).toContain('screen.getByRole');
+    });
+
+    it('allows editing metadata on an existing steps check while still rejecting switching a script check to steps', async () => {
+      const deps = makeFakeDeps(makeConfig({ dataDir: tempDataDir, ai: null }));
+      const app = createApp(deps);
+      const cookie = await loginAndGetCookie(app);
+
+      const stepsCheck = await deps.checks.createCheck({
+        name: 'Existing AI Check',
+        targetUrl: 'https://example.com',
+        mode: 'steps',
+        steps: [{ type: 'assert', text: 'Heading visible' }],
+        script: '',
+        cron: '*/5 * * * *',
+        enabled: true,
+        alertWebhookUrl: null,
+        alertOnRecovery: true,
+      });
+
+      const patchExistingRes = await app.request(`/api/checks/${stepsCheck.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ name: 'Paused AI Check', enabled: false, mode: 'steps' }),
+      });
+      expect(patchExistingRes.status).toBe(200);
+      const patched = (await patchExistingRes.json()) as Check;
+      expect(patched.name).toBe('Paused AI Check');
+      expect(patched.enabled).toBe(false);
+      expect(patched.mode).toBe('steps');
+
+      const scriptCheck = await deps.checks.createCheck({
+        name: 'Script Check',
+        targetUrl: 'https://example.com',
+        mode: 'script',
+        steps: [],
+        script: 'test("ok", async () => {});',
+        cron: '*/5 * * * *',
+        enabled: true,
+        alertWebhookUrl: null,
+        alertOnRecovery: true,
+      });
+
+      const switchToStepsRes = await app.request(`/api/checks/${scriptCheck.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify({ mode: 'steps' }),
+      });
+      expect(switchToStepsRes.status).toBe(400);
+      expect(await switchToStepsRes.json()).toEqual({ error: AI_REQUIRED_ERROR });
     });
   });
 
@@ -378,6 +433,51 @@ describe('server', () => {
       });
       expect(deleteRes.status).toBe(200);
       expect(deps.scheduler.removeJob).toHaveBeenCalledWith(created.id);
+    });
+
+    it('cleans up check and run volume directories on DELETE /api/checks/:id', async () => {
+      const deps = makeFakeDeps(makeConfig({ dataDir: tempDataDir }));
+      const app = createApp(deps);
+      const cookie = await loginAndGetCookie(app);
+
+      const check = await deps.checks.createCheck({
+        name: 'Cleanup Check',
+        targetUrl: 'https://example.com',
+        mode: 'script',
+        steps: [],
+        script: 'test("ok", async () => {});',
+        cron: '*/5 * * * *',
+        enabled: true,
+        alertWebhookUrl: null,
+        alertOnRecovery: true,
+      });
+      const run1 = await deps.runs.createRun({ checkId: check.id, trigger: 'manual' });
+      const run2 = await deps.runs.createRun({ checkId: check.id, trigger: 'schedule' });
+
+      const checkDir = join(tempDataDir, 'checks', check.id);
+      const runDir1 = join(tempDataDir, 'runs', run1.id);
+      const runDir2 = join(tempDataDir, 'runs', run2.id);
+      const unrelatedRunDir = join(tempDataDir, 'runs', 'other-run');
+      await mkdir(checkDir, { recursive: true });
+      await mkdir(runDir1, { recursive: true });
+      await mkdir(runDir2, { recursive: true });
+      await mkdir(unrelatedRunDir, { recursive: true });
+      await writeFile(join(checkDir, 'check.e2e.ts'), 'x');
+      await writeFile(join(runDir1, 'shot.png'), 'x');
+      await writeFile(join(runDir2, 'shot.png'), 'x');
+      await writeFile(join(unrelatedRunDir, 'shot.png'), 'x');
+
+      const res = await app.request(`/api/checks/${check.id}`, {
+        method: 'DELETE',
+        headers: { Cookie: cookie },
+      });
+      expect(res.status).toBe(200);
+      expect(deps.runs.listRunIdsForCheck).toHaveBeenCalledWith(check.id);
+
+      await expect(access(checkDir)).rejects.toThrow();
+      await expect(access(runDir1)).rejects.toThrow();
+      await expect(access(runDir2)).rejects.toThrow();
+      await expect(access(unrelatedRunDir)).resolves.toBeUndefined();
     });
 
     it('rejects invalid cron expressions with 400', async () => {
@@ -519,6 +619,7 @@ describe('server', () => {
       });
       expect(pngRes.status).toBe(200);
       expect(pngRes.headers.get('content-type')).toBe('image/png');
+      expect(pngRes.headers.get('content-security-policy')).toBe("sandbox; default-src 'none'");
       const pngBuf = Buffer.from(await pngRes.arrayBuffer());
       expect(pngBuf).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
 

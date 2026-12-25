@@ -8,9 +8,12 @@ export const AI_OFF_BANNER =
 
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
 
-const DEFAULT_SCRIPT_TEMPLATE = `test('homepage loads', async ({ page }) => {
-  await page.goto('/');
-  await expect(page).toHaveTitle(/.+/);
+const DEFAULT_SCRIPT_TEMPLATE = `import { test } from '@e2e-dev/web';
+import { expect } from 'e2e';
+
+test('home page renders', async ({ app, screen }) => {
+  await app.open('/');
+  await expect(screen.getByRole('heading')).toBeVisible();
 });`;
 
 export function escapeHtml(value: string): string {

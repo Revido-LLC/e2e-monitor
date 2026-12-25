@@ -158,6 +158,32 @@ describe('createExecutor', () => {
     expect(calls[0]!.args.slice(-3)).toEqual(['run', 'check.e2e.ts', '--no-cache']);
   });
 
+  it('strips ADMIN_PASSWORD and DATABASE_URL from the subprocess environment', async () => {
+    const prevAdmin = process.env.ADMIN_PASSWORD;
+    const prevDb = process.env.DATABASE_URL;
+    process.env.ADMIN_PASSWORD = 'top-secret-admin-pw';
+    process.env.DATABASE_URL = 'postgres://user:pass@host:5432/db';
+    try {
+      const { spawnFn, calls } = makeSpawn(async ({ options, child }) => {
+        await writeReport(options.cwd);
+        child.finish(0);
+      });
+      const executor = createExecutor({ dataDir, ai: null, runTimeoutMs: 5000, maxConcurrentRuns: 2, spawnFn });
+
+      const result = await executor.executeCheck(makeCheck(), 'run-1');
+
+      expect(result.status).toBe('passed');
+      expect(calls[0]!.options.env.ADMIN_PASSWORD).toBeUndefined();
+      expect(calls[0]!.options.env.DATABASE_URL).toBeUndefined();
+      expect(calls[0]!.options.env.CI).toBe('1');
+    } finally {
+      if (prevAdmin === undefined) delete process.env.ADMIN_PASSWORD;
+      else process.env.ADMIN_PASSWORD = prevAdmin;
+      if (prevDb === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = prevDb;
+    }
+  });
+
   it('repairs a node_modules symlink that points elsewhere', async () => {
     const checkDir = join(dataDir, 'checks', 'check-1');
     await mkdir(checkDir, { recursive: true });
