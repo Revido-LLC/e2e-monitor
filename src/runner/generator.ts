@@ -25,6 +25,8 @@ export function generateE2EConfig(
   ];
 
   const configEntries = [
+    // The executor writes the test next to the config; the default glob is `tests/**/*.e2e.ts`.
+    "  tests: ['check.e2e.ts'],",
     '  targets: [',
     '    {',
     "      name: 'web',",

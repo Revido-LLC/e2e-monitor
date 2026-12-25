@@ -9,6 +9,12 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '..');
 
 describe('generateE2EConfig', () => {
+  it('selects check.e2e.ts at the project root as the test file (default glob is tests/**/*.e2e.ts)', () => {
+    const out = generateE2EConfig({ targetUrl: 'https://example.com' }, null);
+
+    expect(out).toContain("tests: ['check.e2e.ts'],");
+  });
+
   it('emits openai config with @ai-sdk/openai import and constructed model', () => {
     const out = generateE2EConfig(
       { targetUrl: 'https://example.com/app' },
